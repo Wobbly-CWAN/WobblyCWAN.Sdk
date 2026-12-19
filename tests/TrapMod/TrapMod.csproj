@@ -1,0 +1,11 @@
+<Project Sdk="WobblyCWAN.Sdk/0.2.0">
+  <!-- SDK test: the analyzer runs on both editions' builds, and stays quiet when the project doesn't build for Game Pass. -->
+  <PropertyGroup>
+    <AssemblyName>TrapMod</AssemblyName>
+    <Version>1.0.0</Version>
+    <BepInExPluginGuid>test.trapmod</BepInExPluginGuid>
+  </PropertyGroup>
+  <ItemGroup>
+    <GameReference Include="Game" />
+  </ItemGroup>
+</Project>

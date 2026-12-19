@@ -36,6 +36,17 @@ check "an unknown edition is an error" '! build -p:Editions=Xbox && grep -q "the
 check "a toolkit version with a suffix is an error" '! build -p:ToolkitVersion=0.5.0-dev.1 && grep -q "plain x.y.z" "$here/last-build.log"'
 check "Deploy without a game folder is an error" '! build -t:Deploy -p:Edition=Steam && grep -q "Deploy needs the game folder" "$here/last-build.log"'
 
+# The analyzer: on both editions' builds, quiet with Editions=Steam (no Game Pass build).
+trap_proj="$here/TrapMod/TrapMod.csproj"
+trap_build() { rm -rf "$here/TrapMod/bin" "$here/TrapMod/obj"; dotnet build "$trap_proj" -c Release "${cfg[@]}" "$@" > "$here/last-build.log" 2>&1; }
+sdk_ver=$(sed -n 's#.*<Version>\(.*\)</Version>.*#\1#p' "$here/../WobblyCWAN.Sdk.csproj")
+check "the cached package carries the analyzer" '[ -f "${NUGET_PACKAGES:-$HOME/.nuget/packages}/wobblycwan.sdk/$sdk_ver/analyzers/dotnet/cs/WobblyCWAN.Analyzers.dll" ]'
+check "CWAN006 on the Steam build" 'trap_build && grep -q "Trap.cs.*warning CWAN006.*TargetFramework=net472" "$here/last-build.log"'
+check "CWAN006 on the Game Pass build" 'grep -q "Trap.cs.*warning CWAN006.*TargetFramework=net6.0" "$here/last-build.log"'
+check "no CWAN warnings with Editions=Steam" 'trap_build -p:Editions=Steam && ! grep -q "warning CWAN" "$here/last-build.log"'
+check "EnableWobblyAnalyzers=false turns it off" 'trap_build -p:EnableWobblyAnalyzers=false && ! grep -q "warning CWAN" "$here/last-build.log"'
+rm -rf "$here/TrapMod/bin" "$here/TrapMod/obj"
+
 rm -f "$here/last-build.log"
 echo "$fails failed"
 [ "$fails" -eq 0 ]

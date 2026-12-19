@@ -181,10 +181,15 @@
     <Using Include="ModdingToolkit.UnityPlugin" Alias="BaseUnityPlugin" />
   </ItemGroup>
 
-  <!-- ===== Analyzer slot: the SDK's own analyzer, once the package carries one ===== -->
+  <!-- ===== The SDK's analyzer: Game Pass traps (CWAN001-CWAN006), on both editions' builds ===== -->
+  <PropertyGroup>
+    <!-- false: the project doesn't build for Game Pass, so the analyzer stays quiet -->
+    <WobblyGamePassBuild>$(_WobblyGamePass)</WobblyGamePassBuild>
+  </PropertyGroup>
   <ItemGroup Condition="'$(EnableWobblyAnalyzers)' != 'false' And Exists('$(MSBuildThisFileDirectory)../analyzers/dotnet/cs')">
     <Analyzer Include="$(MSBuildThisFileDirectory)../analyzers/dotnet/cs/*.dll" />
     <CompilerVisibleProperty Include="WobblyEdition" />
+    <CompilerVisibleProperty Include="WobblyGamePassBuild" />
   </ItemGroup>
 
   <!-- ===== Checks at the start of every build ===== -->

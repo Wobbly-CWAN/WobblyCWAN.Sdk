@@ -3,7 +3,7 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
     <PackageId>WobblyCWAN.Sdk</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>Wobbly-CWAN</Authors>
     <Description>MSBuild SDK for Wobbly Life BepInEx mods: one project builds the Steam (Mono, BepInEx 5) and PC Game Pass (IL2CPP, BepInEx 6) editions, with game references by name, the toolkit minimum in one place, deploy and CWAN release zips.</Description>
     <PackageType>MSBuildSdk</PackageType>
@@ -17,6 +17,21 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <NoWarn>$(NoWarn);NU5128</NoWarn>
   </PropertyGroup>
+  <!-- The analyzer (analyzer/WobblyCWAN.Analyzers) goes into analyzers/dotnet/cs/, where Sdk.targets picks it up. -->
+  <ItemGroup>
+    <ProjectReference Include="analyzer/WobblyCWAN.Analyzers/WobblyCWAN.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+  <PropertyGroup>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_WobblyAnalyzerInPackage</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+  <Target Name="_WobblyAnalyzerInPackage">
+    <MSBuild Projects="analyzer/WobblyCWAN.Analyzers/WobblyCWAN.Analyzers.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_WobblyAnalyzerDll" />
+    </MSBuild>
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="@(_WobblyAnalyzerDll)" PackagePath="analyzers/dotnet/cs/" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <None Include="Sdk/*.props;Sdk/*.targets" Pack="true" PackagePath="Sdk/" />
     <None Include="README.md;LICENSE" Pack="true" PackagePath="/" />

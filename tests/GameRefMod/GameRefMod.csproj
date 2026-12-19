@@ -1,4 +1,4 @@
-<Project Sdk="WobblyCWAN.Sdk/0.1.0">
+<Project Sdk="WobblyCWAN.Sdk/0.2.0">
   <!-- SDK test: no toolkit, game references, both editions, edition folders, GameGuid. -->
   <PropertyGroup>
     <AssemblyName>GameRefMod</AssemblyName>
