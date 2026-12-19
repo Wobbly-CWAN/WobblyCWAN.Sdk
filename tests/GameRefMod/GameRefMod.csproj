@@ -1,0 +1,13 @@
+<Project Sdk="WobblyCWAN.Sdk/0.1.0">
+  <!-- SDK test: no toolkit, game references, both editions, edition folders, GameGuid. -->
+  <PropertyGroup>
+    <AssemblyName>GameRefMod</AssemblyName>
+    <Version>1.2.3</Version>
+    <BepInExPluginGuid>test.gamerefmod</BepInExPluginGuid>
+  </PropertyGroup>
+  <ItemGroup>
+    <GameReference Include="Game;HawkNetworking" />
+    <!-- Steam only: the Game Pass interop has no Facepunch.Steamworks.Win64. -->
+    <GameReference Include="Facepunch.Steamworks.Win64" Edition="Steam" />
+  </ItemGroup>
+</Project>

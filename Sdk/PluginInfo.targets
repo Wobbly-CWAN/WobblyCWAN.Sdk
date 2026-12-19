@@ -1,0 +1,27 @@
+<Project>
+  <!-- Imported from Sdk.props, not Sdk.targets: targets hooked BeforeTargets="BeforeCompile" run in the order they are
+       defined, and defining this one before Microsoft.NET.Sdk's targets puts MyPluginInfo.cs where BepInEx.PluginInfoProps
+       put it (before the generated assembly attributes). The compiler input is then identical and so is the PDB. -->
+  <!-- ===== MyPluginInfo, with TOOLKIT_MIN for [BepInDependency(ModdingToolkitPlugin.PluginGuid, MyPluginInfo.TOOLKIT_MIN)].
+       Same text as BepInEx.PluginInfoProps (whose package it replaces), so a project that switches builds the same DLL.
+       TOOLKIT_MIN is "x.y.z" on Steam (BepInEx 5: a minimum) and ">=x.y.z" on Game Pass (BepInEx 6: a plain version is exact). -->
+  <Target Name="_WobblyPluginInfo" BeforeTargets="BeforeCompile;CoreCompile"
+          Condition="'$(GenerateMyPluginInfo)' != 'false' And '$(WobblyEdition)' != '' And '@(PackageReference->WithMetadataValue('Identity', 'BepInEx.PluginInfoProps'))' == ''">
+    <PropertyGroup>
+      <BepInExPluginGuid Condition="'$(BepInExPluginGuid)' == ''">$(AssemblyName)</BepInExPluginGuid>
+      <BepInExPluginName Condition="'$(BepInExPluginName)' == ''">$(Product)</BepInExPluginName>
+      <BepInExPluginVersion Condition="'$(BepInExPluginVersion)' == ''">$(Version)</BepInExPluginVersion>
+      <_WobblyToolkitMin Condition="'$(WobblyEdition)' == 'GamePass'">&gt;=$(ToolkitVersion)</_WobblyToolkitMin>
+      <_WobblyToolkitMin Condition="'$(WobblyEdition)' != 'GamePass'">$(ToolkitVersion)</_WobblyToolkitMin>
+      <_WobblyNl>&#13;&#10;</_WobblyNl>
+      <_WobblyToolkitMinLine Condition="'$(ToolkitVersion)' != ''">        public const string TOOLKIT_MIN = "$(_WobblyToolkitMin)"%3B$(_WobblyNl)</_WobblyToolkitMinLine>
+      <_WobblyPluginInfoText>namespace $(RootNamespace)$(_WobblyNl){$(_WobblyNl)    public static class MyPluginInfo$(_WobblyNl)    {$(_WobblyNl)        public const string PLUGIN_GUID = "$(BepInExPluginGuid)"%3B$(_WobblyNl)        public const string PLUGIN_NAME = "$(BepInExPluginName)"%3B$(_WobblyNl)        public const string PLUGIN_VERSION = "$(BepInExPluginVersion)"%3B$(_WobblyNl)$(_WobblyToolkitMinLine)    }$(_WobblyNl)}</_WobblyPluginInfoText>
+      <_WobblyPluginInfoFile>$(IntermediateOutputPath)MyPluginInfo.cs</_WobblyPluginInfoFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_WobblyPluginInfoFile)" Lines="$(_WobblyPluginInfoText)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(_WobblyPluginInfoFile)" />
+      <FileWrites Include="$(_WobblyPluginInfoFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

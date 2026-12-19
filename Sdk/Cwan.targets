@@ -1,0 +1,169 @@
+<Project>
+  <!--
+    Release and test targets:
+      dotnet build -t:CwanPack [-p:CwanPackDir=dist/]       both release zips, after checking the netkan's toolkit min_version
+      dotnet build -t:Deploy -p:Edition=Steam|GamePass -p:GameDir=<install>
+                                                           build one edition and copy it into <install>/BepInEx/plugins/<CwanModId>/
+      -p:WobblyLifeDir=<install> -p:DeployToGame=true      the old switch: copy the Steam build after every build
+  -->
+
+  <PropertyGroup>
+    <CwanPackDir Condition="'$(CwanPackDir)' == ''">$(MSBuildProjectDirectory)/bin/cwan/</CwanPackDir>
+    <CwanToolkitIds Condition="'$(CwanToolkitIds)' == ''">ModdingToolkit;ModdingToolkit-IL2CPP</CwanToolkitIds>
+  </PropertyGroup>
+
+  <!-- The files a release carries from one edition's build. -->
+  <Target Name="_WobblyOutputFiles" Returns="@(_WobblyOutputFile)">
+    <ItemGroup>
+      <_WobblyOutputFile Include="$(TargetPath)" />
+      <_WobblyOutputFile Include="$(TargetDir)$(TargetName).pdb" Condition="'$(DebugType)' != 'embedded' And '$(DebugType)' != 'none' And Exists('$(TargetDir)$(TargetName).pdb')" />
+      <_WobblyOutputFile Include="$(TargetDir)$(TargetName).xml" Condition="'$(GenerateDocumentationFile)' == 'true' And Exists('$(TargetDir)$(TargetName).xml')" />
+    </ItemGroup>
+  </Target>
+  <Target Name="_WobblyBuildOutputs" DependsOnTargets="Build;_WobblyOutputFiles" Returns="@(_WobblyOutputFile)" />
+
+  <!-- ===== Deploy ===== -->
+  <Target Name="Deploy">
+    <PropertyGroup>
+      <_WobblyDeployEdition>$(Edition)</_WobblyDeployEdition>
+      <_WobblyDeployEdition Condition="'$(_WobblyDeployEdition)' == '' And '$(_WobblyGamePass)' != 'true'">Steam</_WobblyDeployEdition>
+      <_WobblyDeployEdition Condition="'$(_WobblyDeployEdition)' == '' And '$(_WobblySteam)' != 'true'">GamePass</_WobblyDeployEdition>
+      <_WobblyDeployTfm Condition="'$(_WobblyDeployEdition)' == 'Steam'">net472</_WobblyDeployTfm>
+      <_WobblyDeployTfm Condition="'$(_WobblyDeployEdition)' == 'GamePass'">net6.0</_WobblyDeployTfm>
+      <_WobblyDeployGame>$(GameDir)</_WobblyDeployGame>
+      <_WobblyDeployGame Condition="'$(_WobblyDeployGame)' == '' And '$(_WobblyDeployEdition)' == 'Steam'">$(WobblyLifeDir)</_WobblyDeployGame>
+      <_WobblyDeployGame Condition="'$(_WobblyDeployGame)' == '' And '$(_WobblyDeployEdition)' == 'GamePass'">$(GamePassDir)</_WobblyDeployGame>
+      <_WobblyDeployTo>$(_WobblyDeployGame)/BepInEx/plugins/$(CwanModId)</_WobblyDeployTo>
+      <_WobblyDeployBuilt>$(_WobblyEditions.Contains(';$(_WobblyDeployEdition);'))</_WobblyDeployBuilt>
+    </PropertyGroup>
+    <Error Condition="'$(_WobblyDeployEdition)' == ''" Text="This project builds both editions: pass -p:Edition=Steam or -p:Edition=GamePass." />
+    <Error Condition="'$(_WobblyDeployTfm)' == ''" Text="Edition='$(Edition)': the editions are Steam and GamePass." />
+    <Error Condition="'$(_WobblyDeployBuilt)' != 'true'" Text="This project doesn't build for $(_WobblyDeployEdition) (Editions=$(Editions))." />
+    <Error Condition="'$(_WobblyDeployGame)' == ''" Text="Deploy needs the game folder: -p:GameDir=&lt;install&gt; (or WobblyLifeDir for Steam, GamePassDir for Game Pass)." />
+    <Error Condition="!Exists('$(_WobblyDeployGame)/BepInEx')" Text="No BepInEx folder in $(_WobblyDeployGame): install BepInEx there first." />
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="_WobblyBuildOutputs" Properties="TargetFramework=$(_WobblyDeployTfm)">
+      <Output TaskParameter="TargetOutputs" ItemName="_WobblyDeployFile" />
+    </MSBuild>
+    <Copy SourceFiles="@(_WobblyDeployFile)" DestinationFolder="$(_WobblyDeployTo)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="$(CwanModId) ($(_WobblyDeployEdition)) -> $(_WobblyDeployTo)" />
+  </Target>
+
+  <Target Name="_WobblyDeployToGame" AfterTargets="Build" DependsOnTargets="_WobblyOutputFiles"
+          Condition="'$(DeployToGame)' == 'true' And '$(WobblyLifeDir)' != '' And '$(WobblyEdition)' == 'Steam'">
+    <Copy SourceFiles="@(_WobblyOutputFile)" DestinationFolder="$(WobblyLifeDir)/BepInEx/plugins/$(CwanModId)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- ===== CwanPack: <CwanModId>-<Version>.zip (Steam) and <CwanModId>-IL2CPP-<Version>.zip (Game Pass), each holding
+       <CwanModId>/ with the DLL, its pdb and xml when built, and the repo's license files. ===== -->
+  <Target Name="CwanPack">
+    <WobblyCwanPrepare ProjectDirectory="$(MSBuildProjectDirectory)" ModId="$(CwanModId)" ToolkitVersion="$(ToolkitVersion)"
+                       Netkan="$(CwanNetkan)" ToolkitIds="$(CwanToolkitIds)">
+      <Output TaskParameter="LicenseFiles" ItemName="_WobblyLicense" />
+    </WobblyCwanPrepare>
+    <PropertyGroup>
+      <_WobblyPackDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(CwanPackDir)'))</_WobblyPackDir>
+      <_WobblyStage>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'cwanpack'))</_WobblyStage>
+    </PropertyGroup>
+    <RemoveDir Directories="$(_WobblyStage)" />
+    <MSBuild Condition="'$(_WobblySteam)' == 'true'" Projects="$(MSBuildProjectFullPath)" Targets="_WobblyBuildOutputs" Properties="TargetFramework=net472">
+      <Output TaskParameter="TargetOutputs" ItemName="_WobblySteamFile" />
+    </MSBuild>
+    <MSBuild Condition="'$(_WobblyGamePass)' == 'true'" Projects="$(MSBuildProjectFullPath)" Targets="_WobblyBuildOutputs" Properties="TargetFramework=net6.0">
+      <Output TaskParameter="TargetOutputs" ItemName="_WobblyGamePassFile" />
+    </MSBuild>
+    <Copy Condition="'$(_WobblySteam)' == 'true'" SourceFiles="@(_WobblySteamFile);@(_WobblyLicense)" DestinationFolder="$(_WobblyStage)steam/$(CwanModId)" />
+    <Copy Condition="'$(_WobblyGamePass)' == 'true'" SourceFiles="@(_WobblyGamePassFile);@(_WobblyLicense)" DestinationFolder="$(_WobblyStage)gamepass/$(CwanModId)" />
+    <MakeDir Directories="$(_WobblyPackDir)" />
+    <ZipDirectory Condition="'$(_WobblySteam)' == 'true'" SourceDirectory="$(_WobblyStage)steam" DestinationFile="$(_WobblyPackDir)$(CwanModId)-$(Version).zip" Overwrite="true" />
+    <ZipDirectory Condition="'$(_WobblyGamePass)' == 'true'" SourceDirectory="$(_WobblyStage)gamepass" DestinationFile="$(_WobblyPackDir)$(CwanModId)-IL2CPP-$(Version).zip" Overwrite="true" />
+    <Message Importance="high" Condition="'$(_WobblySteam)' == 'true'" Text="$(CwanModId) Steam -> $(_WobblyPackDir)$(CwanModId)-$(Version).zip" />
+    <Message Importance="high" Condition="'$(_WobblyGamePass)' == 'true'" Text="$(CwanModId) Game Pass -> $(_WobblyPackDir)$(CwanModId)-IL2CPP-$(Version).zip" />
+  </Target>
+
+  <!-- Finds the repo root (the folder with .git), the mod's netkan and the license files, and checks that every
+       toolkit dependency in the netkan has min_version equal to ToolkitVersion (D58: a minimum, never a maximum). -->
+  <UsingTask TaskName="WobblyCwanPrepare" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <ProjectDirectory ParameterType="System.String" Required="true" />
+      <ModId ParameterType="System.String" Required="true" />
+      <ToolkitVersion ParameterType="System.String" />
+      <Netkan ParameterType="System.String" />
+      <ToolkitIds ParameterType="System.String" />
+      <RepoRoot ParameterType="System.String" Output="true" />
+      <NetkanPath ParameterType="System.String" Output="true" />
+      <LicenseFiles ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Method" Language="cs"><![CDATA[
+      public override bool Execute()
+      {
+        string root = null;
+        for (var d = new DirectoryInfo(Path.GetFullPath(ProjectDirectory)); d != null && root == null; d = d.Parent)
+            if (Directory.Exists(Path.Combine(d.FullName, ".git")) || File.Exists(Path.Combine(d.FullName, ".git"))) root = d.FullName;
+        RepoRoot = root ?? Path.GetFullPath(ProjectDirectory);
+
+        string nk = null;
+        if (!string.IsNullOrEmpty(Netkan))
+        {
+            nk = Path.GetFullPath(Netkan);
+            if (!File.Exists(nk)) { Log.LogError("CwanNetkan: " + nk + " doesn't exist."); return false; }
+        }
+        else
+        {
+            for (var d = new DirectoryInfo(Path.GetFullPath(ProjectDirectory)); d != null && nk == null; d = d.Parent)
+            {
+                var f = Path.Combine(d.FullName, ModId + ".netkan");
+                if (File.Exists(f)) nk = f;
+                if (string.Equals(d.FullName.TrimEnd('/', '\\'), RepoRoot.TrimEnd('/', '\\'), StringComparison.Ordinal)) break;
+            }
+            if (nk == null) { var all = Directory.GetFiles(RepoRoot, "*.netkan"); if (all.Length == 1) nk = all[0]; }
+        }
+        NetkanPath = nk ?? "";
+
+        var lic = new List<ITaskItem>();
+        foreach (var n in new[] { "LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING", "COPYING.LESSER", "THIRD-PARTY-NOTICES", "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES.txt" })
+        {
+            var f = Path.Combine(RepoRoot, n);
+            if (File.Exists(f)) lic.Add(new TaskItem(f));
+        }
+        LicenseFiles = lic.ToArray();
+
+        if (string.IsNullOrEmpty(ToolkitVersion)) return true;
+        if (nk == null)
+        {
+            Log.LogWarning("No " + ModId + ".netkan between " + ProjectDirectory + " and " + RepoRoot + ", so its ModdingToolkit min_version isn't checked against ToolkitVersion " + ToolkitVersion + ". Set CwanNetkan to its path.");
+            return true;
+        }
+
+        var ids = new HashSet<string>((ToolkitIds ?? "ModdingToolkit").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
+        // YAML or JSON: the keys in file order, so each min_version belongs to the name before it.
+        var rx = new Regex(@"(?:^|[\s{,\-])[""']?(name|min_version|max_version|version)[""']?\s*:\s*[""']?([^""'\s,#}]+)", RegexOptions.Multiline);
+        string current = null; bool currentHasMin = false; int found = 0; bool ok = true;
+        Action closeEntry = () =>
+        {
+            if (current != null && !currentHasMin) { Log.LogError(nk + ": the " + current + " dependency has no min_version; give min_version: " + ToolkitVersion + " (ToolkitVersion)."); ok = false; }
+        };
+        foreach (Match m in rx.Matches(File.ReadAllText(nk)))
+        {
+            string key = m.Groups[1].Value, val = m.Groups[2].Value;
+            if (key == "name") { closeEntry(); current = ids.Contains(val) ? val : null; currentHasMin = false; if (current != null) found++; continue; }
+            if (current == null) continue;
+            if (key == "min_version")
+            {
+                currentHasMin = true;
+                if (val != ToolkitVersion) { Log.LogError(nk + ": " + current + " min_version is " + val + " but the project's ToolkitVersion is " + ToolkitVersion + ". Keep them the same: CWAN installs by the netkan, BepInEx loads by the plugin's TOOLKIT_MIN."); ok = false; }
+            }
+            else { Log.LogError(nk + ": " + current + " has " + key + ": " + val + ". A mod states only a minimum toolkit version (min_version)."); ok = false; }
+        }
+        closeEntry();
+        if (found == 0) { Log.LogError(nk + " doesn't depend on ModdingToolkit, but the project builds against it (ToolkitVersion " + ToolkitVersion + ")."); ok = false; }
+        if (ok) Log.LogMessage(MessageImportance.High, Path.GetFileName(nk) + ": ModdingToolkit min_version " + ToolkitVersion + " matches ToolkitVersion");
+        return ok;
+      }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+</Project>

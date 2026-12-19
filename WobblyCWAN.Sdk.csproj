@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Packs the MSBuild SDK in Sdk/. Nothing is compiled into the package. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <PackageId>WobblyCWAN.Sdk</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Wobbly-CWAN</Authors>
+    <Description>MSBuild SDK for Wobbly Life BepInEx mods: one project builds the Steam (Mono, BepInEx 5) and PC Game Pass (IL2CPP, BepInEx 6) editions, with game references by name, the toolkit minimum in one place, deploy and CWAN release zips.</Description>
+    <PackageType>MSBuildSdk</PackageType>
+    <PackageTags>wobbly-life;bepinex;msbuild-sdk;modding</PackageTags>
+    <PackageLicenseExpression>0BSD</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/Wobbly-CWAN/WobblyCWAN.Sdk</PackageProjectUrl>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="Sdk/*.props;Sdk/*.targets" Pack="true" PackagePath="Sdk/" />
+    <None Include="README.md;LICENSE" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

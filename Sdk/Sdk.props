@@ -1,0 +1,19 @@
+<Project>
+  <!--
+    WobblyCWAN.Sdk: builds a Wobbly Life BepInEx mod for both editions of the game from one project.
+      Steam     net472, BepInEx 5 (Mono)
+      GamePass  net6.0, BepInEx 6 (IL2CPP), with the IL2CPP define
+    Use it as <Project Sdk="WobblyCWAN.Sdk/x.y.z">. The settings are listed in README.md.
+  -->
+  <PropertyGroup>
+    <UsingWobblyCWANSdk>true</UsingWobblyCWANSdk>
+  </PropertyGroup>
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
+  <Import Project="PluginInfo.targets" />
+
+  <PropertyGroup>
+    <LangVersion Condition="'$(LangVersion)' == ''">latest</LangVersion>
+  </PropertyGroup>
+</Project>

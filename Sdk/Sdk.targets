@@ -1,0 +1,201 @@
+<Project InitialTargets="_WobblyValidate">
+
+  <!-- ===== Editions and target frameworks. Set before Microsoft.NET.Sdk's targets read them. ===== -->
+  <PropertyGroup>
+    <Editions Condition="'$(Editions)' == ''">Steam;GamePass</Editions>
+    <_WobblyEditions>;$(Editions.Replace(' ', '').Replace(',', ';'));</_WobblyEditions>
+    <_WobblySteam>$(_WobblyEditions.Contains(';Steam;'))</_WobblySteam>
+    <_WobblyGamePass>$(_WobblyEditions.Contains(';GamePass;'))</_WobblyGamePass>
+  </PropertyGroup>
+  <!-- The SDK owns the target frameworks: a TargetFramework from Directory.Build.props is replaced. Inside an inner
+       build TargetFramework is a global property, so these assignments don't touch it there. -->
+  <PropertyGroup Condition="'$(_WobblySteam)' == 'true' And '$(_WobblyGamePass)' == 'true'">
+    <TargetFrameworks>net472;net6.0</TargetFrameworks>
+    <TargetFramework></TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(_WobblySteam)' == 'true' And '$(_WobblyGamePass)' != 'true'">
+    <TargetFrameworks></TargetFrameworks>
+    <TargetFramework>net472</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(_WobblySteam)' != 'true' And '$(_WobblyGamePass)' == 'true'">
+    <TargetFrameworks></TargetFrameworks>
+    <TargetFramework>net6.0</TargetFramework>
+  </PropertyGroup>
+
+  <!-- The edition of this (inner) build; empty in the outer build of a two-edition project. -->
+  <PropertyGroup>
+    <WobblyEdition Condition="'$(TargetFramework)' == 'net472'">Steam</WobblyEdition>
+    <WobblyEdition Condition="'$(TargetFramework)' == 'net6.0'">GamePass</WobblyEdition>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(WobblyEdition)' == 'GamePass'">
+    <DefineConstants>$(DefineConstants);IL2CPP</DefineConstants>
+    <!-- A BepInEx 6 plugin is one DLL; the loader resolves its references itself. -->
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(_WobblyGamePass)' == 'true'">
+    <!-- BepInEx 6 runs plugins on .NET 6, which is out of support: no NETSDK1138 warning for it. -->
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+  </PropertyGroup>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+
+  <!-- ===== Settings (each can be set in the project or with -p:) ===== -->
+  <PropertyGroup>
+    <!-- The catalog id: the folder inside the zips and under BepInEx/plugins, and the zip names. -->
+    <CwanModId Condition="'$(CwanModId)' == ''">$(AssemblyName)</CwanModId>
+    <!-- The toolkit package version to compile against; the minimum (ToolkitVersion) unless overridden for a local test. -->
+    <ToolkitPackageVersion Condition="'$(ToolkitPackageVersion)' == ''">$(ToolkitVersion)</ToolkitPackageVersion>
+    <ToolkitPackageId Condition="'$(ToolkitPackageId)' == ''">WobblyCWAN.ModdingToolkit</ToolkitPackageId>
+
+    <BepInEx5Version Condition="'$(BepInEx5Version)' == ''">5.4.21</BepInEx5Version>
+    <UnityModulesVersion Condition="'$(UnityModulesVersion)' == ''">2022.3.62</UnityModulesVersion>
+    <GameLibsVersion Condition="'$(GameLibsVersion)' == ''">1.2.0</GameLibsVersion>
+
+    <BepInEx6Version Condition="'$(BepInEx6Version)' == ''">6.0.0-be.794</BepInEx6Version>
+    <Il2CppInteropVersion Condition="'$(Il2CppInteropVersion)' == ''">1.6.0-ci.1191</Il2CppInteropVersion>
+    <HarmonyXVersion Condition="'$(HarmonyXVersion)' == ''">2.10.2</HarmonyXVersion>
+    <SemanticVersioningVersion Condition="'$(SemanticVersioningVersion)' == ''">2.0.2</SemanticVersioningVersion>
+    <!-- WobblyLife.Interop: the game's interop assemblies as BepInEx 6 generates them, method bodies stripped. -->
+    <GameInteropVersion Condition="'$(GameInteropVersion)' == ''">1.2.0-local.1</GameInteropVersion>
+
+    <!-- Where game references come from, per edition: package (default), install (WobblyLifeDir / GamePassDir), or
+         strict (StrictGameDir: the real Steam DLLs as they are, for the strict check). -->
+    <_WobblyGameSource Condition="'$(WobblyEdition)' == 'Steam' And '$(StrictGameDir)' != ''">strict</_WobblyGameSource>
+    <_WobblyGameSource Condition="'$(WobblyEdition)' == 'Steam' And '$(_WobblyGameSource)' == '' And '$(WobblyLifeDir)' != ''">install</_WobblyGameSource>
+    <_WobblyGameSource Condition="'$(WobblyEdition)' == 'GamePass' And '$(GamePassDir)' != ''">install</_WobblyGameSource>
+    <_WobblyGameSource Condition="'$(_WobblyGameSource)' == ''">package</_WobblyGameSource>
+
+    <_WobblyManaged Condition="'$(_WobblyGameSource)' == 'strict'">$(StrictGameDir)</_WobblyManaged>
+    <_WobblyManaged Condition="'$(_WobblyGameSource)' == 'install' And '$(WobblyEdition)' == 'Steam'">$(WobblyLifeDir)</_WobblyManaged>
+    <_WobblyGameDir Condition="'$(_WobblyManaged)' != ''">$(_WobblyManaged)/Wobbly Life_Data/Managed</_WobblyGameDir>
+    <_WobblyGameDir Condition="'$(_WobblyManaged)' != '' And !Exists('$(_WobblyGameDir)')">$(_WobblyManaged)/Wobbly Life_EOS_Data/Managed</_WobblyGameDir>
+    <_WobblyGameDir Condition="'$(WobblyEdition)' == 'Steam' And '$(_WobblyGameSource)' == 'package'">$(PkgWobblyLife_GameLibs)/lib</_WobblyGameDir>
+    <_WobblyGameDir Condition="'$(WobblyEdition)' == 'GamePass' And '$(_WobblyGameSource)' == 'install'">$(GamePassDir)/BepInEx/interop</_WobblyGameDir>
+    <_WobblyGameDir Condition="'$(WobblyEdition)' == 'GamePass' And '$(_WobblyGameSource)' == 'package'">$(PkgWobblyLife_Interop)/ref/net6.0</_WobblyGameDir>
+
+    <!-- IgnoresAccessChecksTo on the Steam build: private game members compile (GameLibs is publicized) and also run.
+         Comes from publicizing the game references; an install build always does that. -->
+    <GameIgnoresAccessChecks Condition="'$(GameIgnoresAccessChecks)' == ''">true</GameIgnoresAccessChecks>
+    <_WobblyPublicize>false</_WobblyPublicize>
+    <_WobblyPublicize Condition="'$(WobblyEdition)' == 'Steam' And '$(_WobblyGameSource)' == 'install'">true</_WobblyPublicize>
+    <_WobblyPublicize Condition="'$(WobblyEdition)' == 'Steam' And '$(_WobblyGameSource)' == 'package' And '$(GameIgnoresAccessChecks)' == 'true'">true</_WobblyPublicize>
+
+    <_WobblyNuGetRoot>$(NuGetPackageRoot)</_WobblyNuGetRoot>
+    <_WobblyNuGetRoot Condition="'$(_WobblyNuGetRoot)' != '' And !HasTrailingSlash('$(_WobblyNuGetRoot)')">$(_WobblyNuGetRoot)/</_WobblyNuGetRoot>
+  </PropertyGroup>
+
+  <!-- A net4x-only package can't be right for the Game Pass build (it would compile against BepInEx 5 and Mono):
+       NuGet reports it as incompatible (NU1202) instead of falling back to it. -->
+  <PropertyGroup Condition="'$(WobblyEdition)' == 'GamePass'">
+    <AssetTargetFallback></AssetTargetFallback>
+  </PropertyGroup>
+
+  <!-- ===== Loader and Unity references ===== -->
+  <ItemGroup Condition="'$(WobblyEdition)' == 'Steam' And '$(WobblyLoaderReferences)' != 'false'">
+    <PackageReference Include="BepInEx.Core" Version="$(BepInEx5Version)" />
+    <PackageReference Include="UnityEngine.Modules" Version="$(UnityModulesVersion)" IncludeAssets="compile" />
+    <PackageReference Include="BepInEx.Analyzers" Version="1.0.8" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- BepInEx 6 as compile references only. PackageDownload, not PackageReference: BepInEx.Unity.IL2CPP's package
+       depends on the interop generator and a Cpp2IL build that no public feed has, and a plugin needs none of that. -->
+  <ItemGroup Condition="'$(WobblyEdition)' == 'GamePass' And '$(WobblyLoaderReferences)' != 'false'">
+    <PackageDownload Include="BepInEx.Core;BepInEx.Unity.IL2CPP;BepInEx.Unity.Common" Version="[$(BepInEx6Version)]" />
+    <PackageDownload Include="Il2CppInterop.Runtime;Il2CppInterop.Common" Version="[$(Il2CppInteropVersion)]" />
+    <PackageDownload Include="HarmonyX" Version="[$(HarmonyXVersion)]" />
+    <PackageDownload Include="SemanticVersioning" Version="[$(SemanticVersioningVersion)]" />
+    <Reference Include="BepInEx.Core" HintPath="$(_WobblyNuGetRoot)bepinex.core/$(BepInEx6Version.ToLowerInvariant())/lib/netstandard2.0/BepInEx.Core.dll" Private="false" />
+    <Reference Include="BepInEx.Unity.IL2CPP" HintPath="$(_WobblyNuGetRoot)bepinex.unity.il2cpp/$(BepInEx6Version.ToLowerInvariant())/lib/net6.0/BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="BepInEx.Unity.Common" HintPath="$(_WobblyNuGetRoot)bepinex.unity.common/$(BepInEx6Version.ToLowerInvariant())/lib/netstandard2.0/BepInEx.Unity.Common.dll" Private="false" />
+    <Reference Include="Il2CppInterop.Runtime" HintPath="$(_WobblyNuGetRoot)il2cppinterop.runtime/$(Il2CppInteropVersion.ToLowerInvariant())/lib/net6.0/Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="Il2CppInterop.Common" HintPath="$(_WobblyNuGetRoot)il2cppinterop.common/$(Il2CppInteropVersion.ToLowerInvariant())/lib/netstandard2.0/Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(_WobblyNuGetRoot)harmonyx/$(HarmonyXVersion.ToLowerInvariant())/lib/netstandard2.0/0Harmony.dll" Private="false" />
+    <Reference Include="SemanticVersioning" HintPath="$(_WobblyNuGetRoot)semanticversioning/$(SemanticVersioningVersion.ToLowerInvariant())/lib/netstandard2.0/SemanticVersioning.dll" Private="false" />
+  </ItemGroup>
+
+  <!-- Game Pass: the interop package is always referenced, because Unity itself comes from it (the Steam build gets
+       Unity from UnityEngine.Modules). Its game assemblies are picked by GameReference, as on Steam. -->
+  <ItemGroup Condition="'$(WobblyEdition)' == 'GamePass' And '$(_WobblyGameSource)' == 'package'">
+    <PackageReference Include="WobblyLife.Interop" Version="$(GameInteropVersion)" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(WobblyEdition)' == 'GamePass' And '$(_WobblyGameDir)' != '' And '$(WobblyLoaderReferences)' != 'false'">
+    <Reference Include="$(_WobblyGameDir)/Il2Cpp*.dll;$(_WobblyGameDir)/UnityEngine.dll;$(_WobblyGameDir)/UnityEngine.*Module.dll" Private="false" />
+  </ItemGroup>
+
+  <!-- ===== Game references by short name: <GameReference Include="Game;HawkNetworking" /> =====
+       Metadata: Edition="Steam|GamePass" for an assembly only one edition has; Publicize="false|true" overrides the
+       default (game assemblies are publicized on Steam, Unity* and Rewired* are not). -->
+  <ItemGroup Condition="'$(WobblyEdition)' == 'Steam' And '$(_WobblyGameSource)' == 'package' And '@(GameReference)' != ''">
+    <PackageReference Include="WobblyLife.GameLibs" Version="$(GameLibsVersion)" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(_WobblyPublicize)' == 'true' And '@(GameReference)' != ''">
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all" ExcludeAssets="runtime" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(WobblyEdition)' != ''">
+    <Reference Include="@(GameReference)" HintPath="$(_WobblyGameDir)/%(Identity).dll" Private="false" WobblyGameReference="true" />
+  </ItemGroup>
+
+  <Target Name="_WobblyGameReferences" BeforeTargets="ResolveAssemblyReferences" Condition="'$(WobblyEdition)' != ''">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Reference.WobblyGameReference)' == 'true' And '%(Reference.Edition)' != '' And '%(Reference.Edition)' != '$(WobblyEdition)'" />
+      <Reference Condition="'%(Reference.WobblyGameReference)' == 'true' And '%(Reference.Publicize)' == '' And ($([System.String]::Copy('%(Reference.Identity)').StartsWith('Unity')) Or $([System.String]::Copy('%(Reference.Identity)').StartsWith('Rewired')))">
+        <Publicize>false</Publicize>
+      </Reference>
+      <Reference Condition="'%(Reference.WobblyGameReference)' == 'true' And '%(Reference.Publicize)' == ''">
+        <Publicize>$(_WobblyPublicize)</Publicize>
+      </Reference>
+      <Reference Condition="'%(Reference.WobblyGameReference)' == 'true' And '$(_WobblyPublicize)' != 'true'">
+        <Publicize>false</Publicize>
+      </Reference>
+    </ItemGroup>
+    <Error Condition="'%(Reference.WobblyGameReference)' == 'true' And !Exists('%(Reference.HintPath)')"
+           Text="GameReference '%(Reference.Identity)' isn't in the $(WobblyEdition) game references ($(_WobblyGameDir)). Check the name, or add Edition=&quot;Steam&quot; or &quot;GamePass&quot; if only one edition has it." />
+  </Target>
+
+  <!-- ===== The toolkit ===== -->
+  <ItemGroup Condition="'$(ToolkitVersion)' != ''">
+    <PackageReference Include="$(ToolkitPackageId)" Version="$(ToolkitPackageVersion)" />
+  </ItemGroup>
+
+  <!-- ===== Edition folders: code under a folder named Mono builds only for Steam, under Il2Cpp only for Game Pass ===== -->
+  <ItemGroup Condition="'$(EditionFolders)' != 'false' And '$(WobblyEdition)' == 'Steam'">
+    <Compile Remove="**/Il2Cpp/**" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(EditionFolders)' != 'false' And '$(WobblyEdition)' == 'GamePass'">
+    <Compile Remove="**/Mono/**" />
+  </ItemGroup>
+
+  <!-- ===== Usings: the same source compiles on both editions ===== -->
+  <ItemGroup Condition="'$(WobblyGlobalUsings)' != 'false' And '$(WobblyEdition)' == 'Steam'">
+    <Using Include="System.Guid" Alias="GameGuid" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(WobblyGlobalUsings)' != 'false' And '$(WobblyEdition)' == 'GamePass'">
+    <Using Include="Il2CppSystem.Guid" Alias="GameGuid" />
+    <!-- StartCoroutine on the game's MonoBehaviours, and KeyboardShortcut where BepInEx 5 code expects it. -->
+    <Using Include="BepInEx.Unity.IL2CPP.Utils" />
+    <Using Include="BepInEx.Unity.IL2CPP.Configuration" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(WobblyGlobalUsings)' != 'false' And '$(WobblyEdition)' == 'GamePass' And '$(ToolkitVersion)' != ''">
+    <!-- BepInEx 6 loads only BasePlugin classes; the toolkit's UnityPlugin gives them the BaseUnityPlugin surface. -->
+    <Using Include="ModdingToolkit.UnityPlugin" Alias="BaseUnityPlugin" />
+  </ItemGroup>
+
+  <!-- ===== Analyzer slot: the SDK's own analyzer, once the package carries one ===== -->
+  <ItemGroup Condition="'$(EnableWobblyAnalyzers)' != 'false' And Exists('$(MSBuildThisFileDirectory)../analyzers/dotnet/cs')">
+    <Analyzer Include="$(MSBuildThisFileDirectory)../analyzers/dotnet/cs/*.dll" />
+    <CompilerVisibleProperty Include="WobblyEdition" />
+  </ItemGroup>
+
+  <!-- ===== Checks at the start of every build ===== -->
+  <Target Name="_WobblyValidate">
+    <PropertyGroup>
+      <_WobblyUnknownEditions>$(_WobblyEditions.Replace(';Steam;', ';').Replace(';GamePass;', ';').Trim(';'))</_WobblyUnknownEditions>
+    </PropertyGroup>
+    <Error Condition="'$(_WobblyUnknownEditions)' != ''" Text="Editions='$(Editions)': the editions are Steam and GamePass." />
+    <Error Condition="'$(ToolkitVersion)' != '' And !$([System.Text.RegularExpressions.Regex]::IsMatch('$(ToolkitVersion)', '^\d+\.\d+\.\d+$'))"
+           Text="ToolkitVersion='$(ToolkitVersion)': give a plain x.y.z minimum. A toolkit release never has a suffix; to build against a dev package, set ToolkitPackageVersion." />
+  </Target>
+
+  <Import Project="Cwan.targets" />
+</Project>
