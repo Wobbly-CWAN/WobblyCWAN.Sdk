@@ -56,7 +56,7 @@
     <HarmonyXVersion Condition="'$(HarmonyXVersion)' == ''">2.10.2</HarmonyXVersion>
     <SemanticVersioningVersion Condition="'$(SemanticVersioningVersion)' == ''">2.0.2</SemanticVersioningVersion>
     <!-- WobblyLife.Interop: the game's interop assemblies as BepInEx 6 generates them, method bodies stripped. -->
-    <GameInteropVersion Condition="'$(GameInteropVersion)' == ''">1.2.0-local.1</GameInteropVersion>
+    <GameInteropVersion Condition="'$(GameInteropVersion)' == ''">1.2.0</GameInteropVersion>
 
     <!-- Where game references come from, per edition: package (default), install (WobblyLifeDir / GamePassDir), or
          strict (StrictGameDir: the real Steam DLLs as they are, for the strict check). -->

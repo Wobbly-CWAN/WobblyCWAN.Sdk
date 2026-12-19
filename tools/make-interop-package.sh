@@ -36,6 +36,7 @@ cat > "$work/pkg/WobblyLife.Interop.nuspec" <<NUSPEC
     <authors>Wobbly-CWAN</authors>
     <description>Compile references for Wobbly Life mods on PC Game Pass (IL2CPP): the game's interop assemblies as BepInEx 6 generates them, method bodies stripped. API only, no game code. Referenced by WobblyCWAN.Sdk.</description>
     <tags>wobbly-life bepinex il2cpp reference</tags>
+    <projectUrl>https://github.com/Wobbly-CWAN/WobblyCWAN.Sdk</projectUrl>
   </metadata>
   <files>
     <file src="ref/net6.0/*.dll" target="ref/net6.0" />

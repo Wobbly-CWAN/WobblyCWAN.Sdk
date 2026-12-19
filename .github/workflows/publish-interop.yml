@@ -1,0 +1,44 @@
+name: publish-interop
+
+# WobblyLife.Interop is made from the game's files (tools/make-interop-package.sh on a machine with the Game Pass
+# game), so it isn't built here: its nupkg is attached to a GitHub release named interop-<version>, and this
+# workflow pushes that file to nuget.org.
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "GitHub release holding the nupkg (interop-<version>)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish-nuget:
+    if: vars.NUGET_USER != ''
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Download the nupkg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "${{ inputs.release }}" in interop-*) ;; *) echo "not an interop-<version> release"; exit 1;; esac
+          gh release download "${{ inputs.release }}" -R "$GITHUB_REPOSITORY" -p 'WobblyLife.Interop.*.nupkg' -D nupkg
+          ls nupkg
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: NuGet login (trusted publishing)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Push to nuget.org
+        run: >
+          dotnet nuget push "nupkg/*.nupkg"
+          --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate

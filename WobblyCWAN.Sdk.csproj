@@ -11,6 +11,8 @@
     <PackageLicenseExpression>0BSD</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/Wobbly-CWAN/WobblyCWAN.Sdk</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Wobbly-CWAN/WobblyCWAN.Sdk</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <EnableDefaultItems>false</EnableDefaultItems>

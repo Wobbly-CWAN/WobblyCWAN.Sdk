@@ -1,0 +1,60 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Analyzer tests
+        run: dotnet test analyzer/WobblyCWAN.Analyzers.Tests -c Release
+      - name: Pack
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          grep -q "<Version>$ver</Version>" WobblyCWAN.Sdk.csproj || { echo "tag $GITHUB_REF_NAME doesn't match the csproj Version"; exit 1; }
+          dotnet pack WobblyCWAN.Sdk.csproj -c Release -o nupkg
+      - uses: actions/upload-artifact@v5
+        with:
+          name: nupkg
+          path: nupkg/*.nupkg
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" nupkg/*.nupkg --title "WobblyCWAN.Sdk ${GITHUB_REF_NAME#v}" --notes "See README.md."
+
+  # Lives in this repo's own workflow file: nuget.org trusted publishing validates job_workflow_ref.
+  publish-nuget:
+    needs: pack
+    if: vars.NUGET_USER != ''
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: nupkg
+          path: nupkg
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: NuGet login (trusted publishing)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Push to nuget.org
+        run: >
+          dotnet nuget push "nupkg/*.nupkg"
+          --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
